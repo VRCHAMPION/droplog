@@ -21,6 +21,7 @@ function harness(embedded = null) {
       append(...children) { this.children.push(...children); },
       replaceChildren(...children) { this.children = children; },
       click() { this.clicked = true; },
+      focus() {},
       remove() {}
     };
   }
@@ -46,7 +47,8 @@ function harness(embedded = null) {
     replayAt: ms => nextFrame(ms),
     copy: () => clipboard,
     download: () => downloaded,
-    open: text => vm.runInContext('openCapture', context)({text: () => Promise.resolve(text)})
+    open: text => vm.runInContext('openCaptures', context)([{text: () => Promise.resolve(text)}]),
+    openMany: files => vm.runInContext('openCaptures', context)(files)
   };
 }
 
@@ -101,4 +103,40 @@ test('private import accepts an old capture and returns to the sample', async ()
   assert.equal(ui.get('kind').textContent, 'SIMULATED TRACE');
   assert.equal(ui.get('total-incidents').textContent, 2);
   assert.equal(ui.get('import-error').hidden, true);
+});
+
+test('workbench compares before and after using measured checks and can switch sessions', () => {
+  const ui = harness();
+  assert.equal(ui.get('session-rows').children.length, 2);
+  const [wifi, gateway, https] = ui.get('compare-rows').children;
+  assert.equal(wifi.children[1].textContent, '6/31 (19.4%)');
+  assert.equal(gateway.children[1].textContent, '0/25 (0.0%)');
+  assert.equal(https.children[1].textContent, '10/31 (32.3%)');
+  assert.equal(https.children[2].textContent, '1/31 (3.2%)');
+  assert.equal(https.children[3].textContent, '-29.0 pp');
+  ui.get('session-rows').children[1].children[0].children[0].onclick();
+  assert.equal(ui.get('total-incidents').textContent, 1);
+  assert.match(ui.get('report-title').textContent, /After change/);
+});
+
+test('batch import retains valid sessions, reports invalid files, and exports safe CSV', async () => {
+  const ui = harness();
+  const file = (name, entries) => ({name, text: async () => entries.map(JSON.stringify).join('\n')});
+  await ui.openMany([
+    file('before.ndjson', [{...meta, label: '=2+2'}, row(0, 'up', 'skipped', 'down'), row(2)]),
+    file('bad.ndjson', [{}]),
+    file('after.ndjson', [{...meta, host: 'other.example'}, row(0), row(2)])
+  ]);
+  assert.equal(ui.get('session-rows').children.length, 4);
+  assert.match(ui.get('import-error').textContent, /bad.ndjson/);
+  assert.equal(ui.get('baseline').value, 'capture-1');
+  assert.equal(ui.get('comparison').value, 'capture-2');
+  assert.match(ui.get('compare-note').textContent, /hostnames differ/);
+  assert.equal(ui.get('compare-rows').children[2].children[3].textContent, '—');
+  ui.get('download-csv').onclick();
+  assert.equal(ui.body.children[0].download, 'droplog-sessions.csv');
+  const csv = await ui.download().text();
+  assert.match(csv, /"'=2\+2","local"/);
+  assert.match(csv, /"https_failure_pct"/);
+  assert.match(csv, /"simulated"/);
 });

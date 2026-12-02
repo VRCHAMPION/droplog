@@ -76,12 +76,15 @@ def record(args):
         raise ValueError("A report already exists at this path. Choose a new capture filename.")
     with output.open("x", encoding="utf-8") as stream, ThreadPoolExecutor(max_workers=1) as pool:
         start = time.monotonic()
-        write_row(stream, {
+        header = {
             "schema": "droplog.v1",
             "started": utc_now(),
             "interval": args.interval,
             "host": urlsplit(args.url).hostname,
-        })
+        }
+        if args.label:
+            header["label"] = args.label
+        write_row(stream, header)
         print(f"Recording to {output}. Press Ctrl+C to stop.", flush=True)
         previous = None
         try:
@@ -119,6 +122,7 @@ def main():
     capture.add_argument("--interval", type=int, choices=range(2, 11), default=2, metavar="2–10")
     capture.add_argument("--duration", type=int, default=0, help="Stop after this many seconds")
     capture.add_argument("--url", type=validated_url, default=DEFAULT_URL)
+    capture.add_argument("--label", type=str.strip, help="Name this capture in the report")
     capture.add_argument("--open", action="store_true", help="Open the generated report")
     report = commands.add_parser("report", help="Rebuild HTML from a local capture file")
     report.add_argument("capture", type=Path)

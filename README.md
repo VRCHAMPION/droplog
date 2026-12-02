@@ -6,6 +6,19 @@ DropLog is a Windows recorder for the connection interruptions that disappear be
 
 The interactive sample replays two simulated incidents. At 12 seconds, the Wi-Fi adapter goes down and the gateway check is skipped. At 36 seconds, the HTTPS check fails while Wi-Fi and gateway checks still pass. Select either incident to see the three check counts and jump to the first failing sample. The support summary includes capture timestamps, the observed check counts and recovery.
 
+## Compare captures
+
+Add multiple `.ndjson` files together or one at a time. Select two sessions to compare the proportion of measured checks that failed. Each rate includes its sample counts, and the change is shown in percentage points. HTTPS changes are shown for matching hostnames. The built-in before and after pair is simulated.
+
+To compare a real change, run both sessions with the same URL and interval. Name them with `--label` and add both files to the workspace.
+
+```powershell
+py droplog.py record --label "Before router restart" --duration 60
+py droplog.py record --label "After router restart" --duration 60
+```
+
+Export a sessions CSV for aggregate figures or open a session to generate its incident summary. The session list lives in the open tab.
+
 ## Record on Windows
 
 Requires Python 3.10+ and the Windows system copy of curl. No Python packages or administrator access are needed for a standard Windows user session.
@@ -16,7 +29,7 @@ py droplog.py record --open
 
 Press **Ctrl+C** to stop. DropLog places the NDJSON capture and HTML report in `captures/`. For a short check, use `py droplog.py record --duration 20 --open`. The interval defaults to 2 seconds and can be set with `--interval`. Use `--url https://example.com/` to select an HTTPS endpoint.
 
-You can also choose **Open capture** in the interactive report and select an existing `.ndjson` file. The browser reads it locally. Use **Copy summary** or **Download text** to share the report's findings.
+Choose **Add captures** in the interactive report to open existing `.ndjson` files. The browser reads them locally, including captures from earlier versions. Use **Copy summary** or **Download text** to share an individual session's findings.
 
 To rebuild a standalone HTML report from the command line, run the report command.
 

@@ -19,7 +19,7 @@
     a { color: var(--green); text-underline-offset: .2em; }
     h1, h2, p { margin: 0; }
     p { color: var(--muted); line-height: 1.55; }
-    button, input { font: inherit; }
+    button, input, select { font: inherit; }
     button {
       padding: .62rem .85rem; border: 1px solid var(--line); border-radius: 8px;
       background: #233334; color: var(--ink); cursor: pointer; min-height: 44px;
@@ -104,11 +104,28 @@
     .evidence dd { margin: 0; }
     .evidence dd[data-failed="true"] { color: var(--red); }
     .export { display: flex; gap: 18px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+    .workspace-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 20px; }
+    .workspace-grid > div { min-width: 0; }
+    .workspace-grid p { font-size: .9rem; margin: .35rem 0; }
+    .scroll-table { overflow: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .89rem; }
+    th, td { padding: .55rem .5rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 500; }
+    td:first-child { overflow-wrap: anywhere; }
+    .session-button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+    .session-button[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+    .compare-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 4px; }
+    .compare-controls label { display: grid; gap: 5px; color: var(--muted); font-size: .86rem; }
+    select { width: 100%; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 0 7px; color: var(--ink); background: #233334; }
+    .numeric { white-space: nowrap; font: .8rem var(--mono); }
+    .number-good { color: var(--green); }
+    .number-worse { color: var(--red); }
+    #report-title { margin: 4px 0 11px; overflow-wrap: anywhere; }
     details { margin-top: 12px; color: var(--muted); font-size: .91rem; }
     summary { width: fit-content; cursor: pointer; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); background: var(--background); padding: 12px; font-size: .86rem; }
     footer { color: var(--muted); padding: 2px 0 26px; flex-wrap: wrap; }
-    @media (max-width: 930px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 930px) { .grid, .workspace-grid { grid-template-columns: 1fr; } }
     @media (max-width: 640px) {
       .wrap { width: calc(100% - 24px); }
       .hero { grid-template-columns: 1fr; padding: 19px; gap: 16px; margin-top: 15px; }
@@ -127,19 +144,46 @@
     <section class="hero" aria-labelledby="title">
       <div>
         <span class="badge" id="kind"></span>
-        <h1 id="title">Find the moment it dropped.</h1>
-        <p>Compare Wi-Fi, gateway and HTTPS checks on one timeline. Select an incident to see the samples behind it.</p>
+        <h1 id="title">Investigate connection drops.</h1>
+        <p>Compare before and after captures, then open a session to see when its Wi-Fi, gateway and HTTPS checks changed.</p>
       </div>
       <div class="importer" id="importer">
         <div class="actions">
-          <button class="primary" id="open-capture">Open capture</button>
+          <button class="primary" id="open-capture">Add captures</button>
           <button id="show-sample" hidden>Show sample</button>
         </div>
-        <input id="capture-file" type="file" accept=".ndjson,.jsonl" hidden>
-        <p>Choose or drop a DropLog capture. The file stays in this browser.</p>
+        <input id="capture-file" type="file" accept=".ndjson,.jsonl" multiple hidden>
+        <p>Choose or drop .ndjson captures. Files stay in this tab.</p>
         <p id="import-error" class="error" role="alert" hidden></p>
       </div>
     </section>
+    <section class="panel" aria-labelledby="sessions-heading">
+      <div class="section-head"><h2 id="sessions-heading">Capture workspace</h2><button id="download-csv">Export sessions CSV</button></div>
+      <div class="workspace-grid">
+        <div class="scroll-table">
+          <table aria-label="Loaded captures">
+            <thead><tr><th scope="col">Session</th><th scope="col">Incidents</th><th scope="col">HTTPS failed</th></tr></thead>
+            <tbody id="session-rows"></tbody>
+          </table>
+        </div>
+        <div>
+          <h2>Compare failure rates</h2>
+          <div class="compare-controls">
+            <label>Baseline <select id="baseline"></select></label>
+            <label>Comparison <select id="comparison"></select></label>
+          </div>
+          <p id="compare-note" aria-live="polite"></p>
+          <div class="scroll-table">
+            <table id="compare-table" aria-label="Failed checks and failure-rate change">
+              <thead><tr><th scope="col">Check</th><th scope="col">Baseline</th><th scope="col">Comparison</th><th scope="col">Change</th></tr></thead>
+              <tbody id="compare-rows"></tbody>
+            </table>
+          </div>
+          <p class="subtle">Rates use failed ÷ measured checks. Skipped and unavailable checks are excluded.</p>
+        </div>
+      </div>
+    </section>
+    <h2 id="report-title" tabindex="-1">Session detail</h2>
     <section class="stats" aria-label="Capture overview">
       <div class="metric"><strong id="duration"></strong><span>Capture length</span></div>
       <div class="metric"><strong id="total-incidents"></strong><span>Observed incidents</span></div>
@@ -190,7 +234,19 @@
         };
       })
     };
-    let capture = JSON.parse(find('capture').textContent) || sample;
+    const followup = {
+      kind: 'sample',
+      meta: {...sample.meta, started: '2026-12-02T14:00:00.000Z'},
+      samples: sample.samples.map(row => ({
+        ...row, timestamp: new Date(Date.UTC(2026, 11, 2, 14, 0, row.elapsed)).toISOString(),
+        wifi: 'up', gateway: 'up', https: row.elapsed === 36 ? 'down' : 'up', http: row.elapsed === 36 ? null : 200
+      }))
+    };
+    const embedded = JSON.parse(find('capture').textContent);
+    const sessions = new Map();
+    let selectedSession = embedded ? 'embedded' : 'sample-before';
+    let nextSession = 1;
+    let capture = embedded || sample;
     let frame = 0;
     let importVersion = 0;
     let summary = '';
@@ -275,6 +331,104 @@
       return incidents;
     }
 
+    function addSession(id, label, trace) {
+      const checks = Object.fromEntries(Object.keys(channels).map(key => [key, {measured: 0, failed: 0}]));
+      for (const row of trace.samples) {
+        for (const key of Object.keys(checks)) {
+          if (row[key] === 'up' || row[key] === 'down') checks[key].measured++;
+          if (row[key] === 'down') checks[key].failed++;
+        }
+      }
+      sessions.set(id, {label, trace, checks, incidents: groupIncidents(trace.samples, trace.meta.interval)});
+    }
+
+    function selectSession(id) {
+      const session = sessions.get(id);
+      if (!session) return;
+      selectedSession = id;
+      capture = session.trace;
+      render();
+      renderWorkspace();
+    }
+
+    function rate(check) {
+      return check.measured ? check.failed / check.measured * 100 : null;
+    }
+
+    function formatRate(check) {
+      const percent = rate(check);
+      return percent === null ? '—' : check.failed + '/' + check.measured + ' (' + percent.toFixed(1) + '%)';
+    }
+
+    function renderComparison() {
+      const baseline = sessions.get(find('baseline').value);
+      const comparison = sessions.get(find('comparison').value);
+      const ready = baseline && comparison && baseline !== comparison;
+      find('compare-table').hidden = !ready;
+      const output = find('compare-rows');
+      output.replaceChildren();
+      if (!ready) {
+        find('compare-note').textContent = 'Select two distinct captures to compare.';
+        return;
+      }
+      const sameHost = baseline.trace.meta.host.toLowerCase() === comparison.trace.meta.host.toLowerCase();
+      const sameKind = baseline.trace.kind === comparison.trace.kind;
+      const note = [];
+      if (!sameHost) note.push('HTTPS hostnames differ.');
+      if (!sameKind) note.push('One session is simulated.');
+      if (baseline.trace.meta.interval !== comparison.trace.meta.interval) note.push('Sampling intervals differ.');
+      find('compare-note').textContent = note.join(' ');
+      for (const [key, title] of Object.entries(channels)) {
+        const first = baseline.checks[key], second = comparison.checks[key];
+        const a = rate(first), b = rate(second);
+        const change = sameKind && (key !== 'https' || sameHost) && a !== null && b !== null ? b - a : null;
+        const delta = change === null ? null : Number(change.toFixed(1));
+        const changeLabel = delta === null ? '—' : (delta > 0 ? '+' : '') + delta.toFixed(1) + ' pp';
+        const tr = element('tr');
+        tr.append(element('th', title), element('td', formatRate(first), 'numeric'), element('td', formatRate(second), 'numeric'),
+          element('td', changeLabel, 'numeric' + (delta < 0 ? ' number-good' : delta > 0 ? ' number-worse' : '')));
+        output.append(tr);
+      }
+    }
+
+    function renderWorkspace(preferLocal = false) {
+      const rows = find('session-rows');
+      rows.replaceChildren();
+      const localIds = [];
+      for (const [id, session] of sessions) {
+        if (session.trace.kind !== 'sample') localIds.push(id);
+        const tr = element('tr');
+        const td = element('td');
+        const button = element('button', session.label, 'session-button');
+        button.type = 'button';
+        button.setAttribute('aria-pressed', id === selectedSession);
+        button.onclick = () => {
+          selectSession(id);
+          find('report-title').focus();
+        };
+        td.append(button);
+        tr.append(td, element('td', session.incidents.length, 'numeric'), element('td', formatRate(session.checks.https), 'numeric'));
+        rows.append(tr);
+      }
+      for (const [index, id] of ['baseline', 'comparison'].entries()) {
+        const select = find(id);
+        const previous = select.value;
+        select.replaceChildren();
+        const empty = element('option', 'Select a capture');
+        empty.value = '';
+        select.append(empty);
+        for (const [sessionId, session] of sessions) {
+          const option = element('option', session.label);
+          option.value = sessionId;
+          select.append(option);
+        }
+        const suggested = localIds.length ? localIds[index] || '' : ['sample-before', 'sample-after'][index];
+        select.value = !preferLocal && sessions.has(previous) ? previous : suggested;
+        select.onchange = renderComparison;
+      }
+      renderComparison();
+    }
+
     function channelSpans(samples, key, interval) {
       const spans = [];
       function add(state, start, stop) {
@@ -311,7 +465,9 @@
       const isSample = kind === 'sample';
       const end = samples.at(-1)?.elapsed ?? 0;
       const scale = end || meta.interval;
-      const incidents = groupIncidents(samples, meta.interval);
+      const session = sessions.get(selectedSession);
+      const incidents = session.incidents;
+      find('report-title').textContent = session.label + ' · Session detail';
       const longest = incidents.reduce((duration, incident) => {
         return incident.recovery ? Math.max(duration ?? 0, incident.duration) : duration;
       }, null);
@@ -376,6 +532,7 @@
       if (!cards.length) list.append(element('li', emptyText, 'subtle'));
       summary = [
         'DropLog connection report' + (isSample ? ' — simulated trace' : ''),
+        'Session: ' + session.label,
         'Started: ' + meta.started,
         'HTTPS endpoint: ' + meta.host,
         'Samples: ' + samples.length + ' | nominal interval: ' + time(meta.interval),
@@ -440,25 +597,35 @@
       show(end);
     }
 
-    async function openCapture(file) {
-      if (!file) return;
+    async function openCaptures(files) {
+      if (!files.length) return;
       const version = ++importVersion;
       const error = find('import-error');
       error.hidden = true;
-      try {
-        const next = parseCapture(await file.text());
-        if (version !== importVersion) return;
-        capture = next;
-        render();
-      } catch (failure) {
-        if (version !== importVersion) return;
-        error.textContent = failure instanceof SyntaxError ? 'This file is not a valid DropLog capture.' : failure.message;
-        error.hidden = false;
+      const errors = [];
+      const imported = [];
+      for (const file of files) {
+        const name = file.name || 'Capture';
+        try {
+          const next = parseCapture(await file.text());
+          const id = 'capture-' + nextSession++;
+          const label = typeof next.meta.label === 'string' && next.meta.label.trim() ? next.meta.label.trim() : name;
+          addSession(id, label, next);
+          imported.push(id);
+        } catch (failure) {
+          errors.push(name + ': ' + (failure.name === 'SyntaxError' ? 'Invalid DropLog capture.' : failure.message));
+        }
+      }
+      if (version === importVersion && imported.length) selectSession(imported[0]);
+      renderWorkspace(version === importVersion && imported.length > 0);
+      if (version === importVersion) {
+        error.textContent = errors.join(' ');
+        error.hidden = !errors.length;
       }
     }
     find('open-capture').onclick = () => find('capture-file').click();
     find('capture-file').onchange = event => {
-      openCapture(event.target.files[0]);
+      openCaptures(Array.from(event.target.files));
       event.target.value = '';
     };
     const importer = find('importer');
@@ -470,13 +637,12 @@
     importer.ondrop = event => {
       event.preventDefault();
       importer.dataset.active = false;
-      openCapture(event.dataTransfer.files[0]);
+      openCaptures(Array.from(event.dataTransfer.files));
     };
     find('show-sample').onclick = () => {
       importVersion++;
       find('import-error').hidden = true;
-      capture = sample;
-      render();
+      selectSession('sample-before');
     };
     find('copy').onclick = async () => {
       try {
@@ -491,17 +657,38 @@
         getSelection().addRange(range);
       }
     };
-    find('download').onclick = () => {
-      const url = URL.createObjectURL(new Blob([summary], {type: 'text/plain;charset=utf-8'}));
+    function downloadText(text, type, filename) {
+      const url = URL.createObjectURL(new Blob([text], {type}));
       const link = element('a');
       link.href = url;
-      link.download = capture.kind === 'sample' ? 'droplog-simulated-summary.txt' : 'droplog-summary.txt';
+      link.download = filename;
       document.body.append(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }
+    find('download').onclick = () => downloadText(summary, 'text/plain;charset=utf-8',
+      capture.kind === 'sample' ? 'droplog-simulated-summary.txt' : 'droplog-summary.txt');
+    find('download-csv').onclick = () => {
+      const keys = Object.keys(channels);
+      const columns = ['session', 'source', 'started', 'endpoint', 'interval_seconds', 'samples', 'incidents',
+        ...keys.flatMap(key => [key + '_failed', key + '_measured', key + '_failure_pct'])];
+      const cell = value => {
+        const text = String(value ?? '');
+        const safe = /^[\s]*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text;
+        return '"' + safe.replaceAll('"', '""') + '"';
+      };
+      const csv = [columns, ...Array.from(sessions.values(), ({label, trace, checks, incidents}) => [
+        label, trace.kind === 'sample' ? 'simulated' : 'local', trace.meta.started, trace.meta.host,
+        trace.meta.interval, trace.samples.length, incidents.length,
+        ...keys.flatMap(key => [checks[key].failed, checks[key].measured, rate(checks[key])?.toFixed(3) ?? ''])
+      ])].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+      downloadText(csv, 'text/csv;charset=utf-8', 'droplog-sessions.csv');
     };
-    render();
+    addSession('sample-before', 'Before change (sample)', sample);
+    addSession('sample-after', 'After change (sample)', followup);
+    if (embedded) addSession('embedded', embedded.meta.label || 'Recorded capture', embedded);
+    selectSession(selectedSession);
   </script>
 </body>
 </html>
