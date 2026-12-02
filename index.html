@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="DropLog records Windows Wi-Fi, gateway and HTTPS checks and creates a local incident timeline.">
+  <title>DropLog - Connection timeline</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #101517; --panel: #182023; --line: #344044; --quiet: #b2bdbe;
+      --ink: #f2f6ee; --green: #b6ef8a; --red: #ffa298; --amber: #f4cc71;
+      font-family: "Geist", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--background); }
+    a { color: var(--green); }
+    button, input { font: inherit; }
+    button {
+      padding: .65rem .95rem; border: 1px solid var(--line); border-radius: 6px;
+      background: #242d30; color: var(--ink); cursor: pointer; min-height: 42px;
+    }
+    button:hover { border-color: var(--green); }
+    button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--green); outline-offset: 4px;
+    }
+    .main-button { background: var(--green); color: #182212; border-color: var(--green); font-weight: 700; }
+    .wrap { width: min(1080px, calc(100% - 48px)); margin: auto; }
+    header { border-bottom: 1px solid var(--line); }
+    header .wrap, .toolbar, .trace-head, .figure-foot, .line, footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    header .wrap { min-height: 64px; }
+    .brand { font-weight: 800; letter-spacing: -.045em; font-size: 1.35rem; }
+    .brand i { color: var(--green); margin-right: 8px; font-style: normal; }
+    .badge, .eyebrow, .mono, .ruler, .trace-label, .tag { font-family: "IBM Plex Mono", Consolas, monospace; }
+    .badge { color: var(--amber); font-size: .8rem; }
+    .intro { padding: 42px 0 26px; }
+    .eyebrow { color: var(--green); font-size: .82rem; text-transform: uppercase; letter-spacing: .10em; }
+    h1 { margin: .6rem 0; font-size: clamp(2.55rem, 7vw, 5rem); letter-spacing: -.075em; line-height: .99; }
+    h2 { font-size: 1.35rem; margin: 0; letter-spacing: -.035em; }
+    p { color: var(--quiet); line-height: 1.55; margin: .85rem 0 0; }
+    .intro p { max-width: 65ch; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 23px; margin: 0 0 20px; }
+    .trace-head { align-items: baseline; margin-bottom: 17px; }
+    .trace-head span { color: var(--quiet); font-size: .86rem; }
+    .toolbar { justify-content: flex-start; flex-wrap: wrap; }
+    .ruler, .lane { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+    .ruler { margin: 17px 0 7px; color: var(--quiet); font-size: .8rem; }
+    .ticks { display: flex; justify-content: space-between; }
+    .lane { align-items: center; margin: 8px 0; }
+    .trace-label { font-size: .83rem; }
+    .segments {
+      height: 25px; display: flex; position: relative; background: #2b3436;
+      border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
+    }
+    .segments b { min-width: 0; border-right: 1px solid var(--panel); }
+    .up { background: var(--green); }
+    .down { background: var(--red); }
+    .gap { background: repeating-linear-gradient(135deg, #3e4b4d 0 4px, #677477 4px 6px); }
+    .cursor { width: 2px; position: absolute; inset-block: 0; background: #fff; box-shadow: 0 0 4px #000; }
+    input[type=range] { width: 100%; accent-color: var(--green); margin: 7px 0 0; }
+    .figure-foot { color: var(--quiet); font-size: .84rem; flex-wrap: wrap; margin-top: 16px; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; }
+    .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
+    .incidents { list-style: none; padding: 0; margin: 12px 0 0; }
+    .incidents li { border-top: 1px solid var(--line); }
+    .incidents button { background: none; border: 0; padding: 12px 0; width: 100%; text-align: left; }
+    .incidents button:hover strong { color: var(--green); }
+    .incidents .mono { color: var(--amber); font-size: .85rem; white-space: nowrap; }
+    .event-text { display: block; color: var(--quiet); font-size: .9rem; }
+    .snapshot { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+    .tag { font-size: .82rem; border: 1px solid var(--line); padding: .35rem .5rem; border-radius: 4px; }
+    .tag[data-state="up"] { color: var(--green); }
+    .tag[data-state="down"] { color: var(--red); }
+    details { margin-top: 18px; color: var(--quiet); font-size: .92rem; }
+    summary { cursor: pointer; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); background: var(--background); padding: 12px; font-size: .88rem; }
+    footer { color: var(--quiet); padding: 0 0 32px; font-size: .86rem; flex-wrap: wrap; }
+    @media (max-width: 600px) {
+      .wrap { width: calc(100% - 24px); }
+      .panel { padding: 15px; }
+      .intro { padding-top: 30px; }
+      .ruler, .lane { grid-template-columns: 95px 1fr; gap: 6px; }
+      .trace-label { font-size: .73rem; }
+      .trace-head { flex-wrap: wrap; gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><span class="brand"><i aria-hidden="true">?</i> DropLog</span><span class="badge" id="kind"></span></div></header>
+  <main class="wrap">
+    <section class="intro">
+      <div class="eyebrow">Windows connection recorder</div>
+      <h1>What dropped?</h1>
+      <p>See when your Wi-Fi, gateway and HTTPS checks failed or recovered. DropLog records on your laptop throughout an interruption.</p>
+    </section>
+    <section class="panel" aria-labelledby="timeline-heading">
+      <div class="trace-head"><h2 id="timeline-heading">Connection timeline</h2><span class="mono" id="meta"></span></div>
+      <div class="toolbar"><button id="play" class="main-button">Replay timeline</button><span class="mono" id="position"></span></div>
+      <div class="ruler" aria-hidden="true"><span></span><div class="ticks" id="ticks"></div></div>
+      <div id="lanes"></div>
+      <input id="seek" type="range" min="0" value="0" step="0.1" aria-label="Timeline position in seconds">
+      <div class="snapshot" id="snapshot" aria-label="Checks at selected time"></div>
+      <div class="figure-foot">
+        <span class="legend"><span><i class="up"></i>Passed</span><span><i class="down"></i>Failed</span><span><i class="gap"></i>Unavailable / skipped</span></span>
+        <span>Times are relative to the start of capture.</span>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="events-heading">
+      <div class="trace-head"><h2 id="events-heading">Interruptions</h2><button id="copy">Copy summary</button></div>
+      <ol class="incidents" id="incidents"></ol>
+      <details id="summary-panel"><summary>View plain-text summary</summary><pre id="summary-text"></pre></details>
+    </section>
+    <footer><span>Wi-Fi uses Windows adapter state. Gateway checks use IPv4 ping. HTTPS uses the system's active route.</span><a id="repo" href="https://github.com/VRCHAMPION/droplog">Windows source on GitHub</a></footer>
+  </main>
+  <script id="capture" type="application/json">null</script>
+  <script>
+    const find = id => document.getElementById(id);
+    const channels = {wifi: 'Wi-Fi adapter', gateway: 'Gateway ping', https: 'HTTPS endpoint'};
+    const statusText = {up: 'passed', down: 'failed', skipped: 'skipped', unknown: 'unavailable'};
+    const sample = {
+      kind: 'sample',
+      meta: {interval: 2, host: 'example.com', started: '2026-12-02T13:30:00.000Z'},
+      samples: Array.from({length: 31}, (_, i) => {
+        const elapsed = i * 2;
+        const wifiDown = elapsed >= 12 && elapsed < 24;
+        const httpsDown = wifiDown || (elapsed >= 36 && elapsed < 44);
+        return {
+          elapsed, timestamp: new Date(Date.UTC(2026, 11, 2, 13, 30, elapsed)).toISOString(),
+          wifi: wifiDown ? 'down' : 'up', gateway: wifiDown ? 'skipped' : 'up',
+          https: httpsDown ? 'down' : 'up', http: httpsDown ? null : 200
+        };
+      })
+    };
+    const capture = JSON.parse(find('capture').textContent) || sample;
+    const {meta, samples} = capture;
+    const isSample = capture.kind === 'sample';
+    const end = samples.at(-1)?.elapsed || meta.interval;
+    const gapLimit = meta.interval * 2.5;
+    const time = value => value.toFixed(1).replace(/\.0$/, '') + 's';
+    const element = (tag, label, cls) => {
+      const child = document.createElement(tag);
+      if (label !== undefined) child.textContent = label;
+      if (cls) child.className = cls;
+      return child;
+    };
+    // Blank the lane after a long sample gap. A sleeping laptop cannot observe a connection.
+    const segments = Object.fromEntries(Object.keys(channels).map(key => {
+      const spans = [];
+      function add(state, start, stop) {
+        const previous = spans.at(-1);
+        if (previous?.state === state && previous.stop === start) previous.stop = stop;
+        else spans.push({state, start, stop});
+      }
+      let cursor = 0;
+      for (const [index, row] of samples.entries()) {
+        if (row.elapsed > cursor) add('unknown', cursor, row.elapsed);
+        const next = samples[index + 1]?.elapsed ?? end;
+        cursor = next - row.elapsed > gapLimit ? row.elapsed + meta.interval : next;
+        add(row[key], row.elapsed, cursor);
+      }
+      if (cursor < end) add('unknown', cursor, end);
+      return [key, spans];
+    }));
+    find('kind').textContent = isSample ? 'SIMULATED TRACE' : 'LOCAL CAPTURE';
+    find('meta').textContent = samples.length + ' samples � every ~' + meta.interval + 's';
+    if (!samples.length) find('play').disabled = true;
+    const cursors = [];
+    for (let index = 0; index <= 4; index++) find('ticks').append(element('span', time(end * index / 4)));
+    for (const [key, name] of Object.entries(channels)) {
+      const lane = element('div', undefined, 'lane');
+      const track = element('div', undefined, 'segments');
+      track.setAttribute('aria-hidden', 'true');
+      for (const span of segments[key]) {
+        const block = element('b', undefined, ['up', 'down'].includes(span.state) ? span.state : 'gap');
+        block.style.flexBasis = ((span.stop - span.start) / end * 100) + '%';
+        block.title = time(span.start) + ' to ' + time(span.stop) + ' � ' + statusText[span.state];
+        track.append(block);
+      }
+      const cursor = element('div', undefined, 'cursor');
+      cursors.push(cursor);
+      track.append(cursor);
+      lane.append(element('span', name, 'trace-label'), track);
+      find('lanes').append(lane);
+    }
+    const events = Object.entries(segments).flatMap(([key, spans]) => spans.flatMap((span, index) => {
+      if (span.state !== 'down') return [];
+      const recovered = spans[index + 1]?.state === 'up';
+      const duration = span.stop > span.start ? ' for approximately ' + time(span.stop - span.start) : '';
+      return [{...span, name: channels[key], text: recovered ?
+        'Failed' + duration + '. Passed again at ' + time(span.stop) + '.' :
+        'Failed at ' + time(span.start) + '. Recovery was unobserved in this interval.'}];
+    })).sort((a, b) => a.start - b.start);
+    const lines = [
+      'DropLog connection report' + (isSample ? ' - simulated trace' : ''),
+      'Started: ' + meta.started,
+      'HTTPS endpoint: ' + meta.host,
+      'Samples: ' + samples.length + ' | nominal interval: ' + meta.interval + 's',
+      '',
+      ...events.map(event => time(event.start) + ' � ' + event.name + ' � ' + event.text),
+      ...(events.length ? [] : ['No failed checks recorded.']),
+      '',
+      'Durations are estimates between samples. A failed ping or HTTPS check cannot isolate the cause.'
+    ];
+    for (const event of events) {
+      const item = element('li');
+      const button = element('button', undefined, 'line');
+      const label = element('span');
+      label.append(element('strong', event.name), element('span', event.text, 'event-text'));
+      button.append(label, element('span', time(event.start), 'mono'));
+      button.onclick = () => { pause(); show(event.start); };
+      item.append(button);
+      find('incidents').append(item);
+    }
+    if (!events.length) find('incidents').append(element('li', 'No failed checks recorded.'));
+    find('summary-text').textContent = lines.join('\n');
+    find('copy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        find('copy').textContent = 'Copied';
+        setTimeout(() => { find('copy').textContent = 'Copy summary'; }, 1300);
+      } catch {
+        find('summary-panel').open = true;
+        const range = document.createRange();
+        range.selectNodeContents(find('summary-text'));
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      }
+    };
+    let frame = 0;
+    const seek = find('seek');
+    seek.max = end;
+    function show(seconds) {
+      seek.value = seconds;
+      find('position').textContent = time(seconds) + ' / ' + time(end);
+      cursors.forEach(cursor => { cursor.style.left = 'min(calc(100% - 2px), ' + (seconds / end * 100) + '%)'; });
+      const index = samples.findLastIndex(row => row.elapsed <= seconds);
+      const current = samples[index];
+      const next = samples[index + 1];
+      const inGap = current && next && next.elapsed - current.elapsed > gapLimit &&
+        seconds - current.elapsed >= meta.interval;
+      find('snapshot').replaceChildren(...Object.entries(channels).map(([key, name]) => {
+        const state = current && !inGap ? current[key] : 'unknown';
+        const tag = element('span', name + ' � ' + statusText[state] +
+          (key === 'https' && state === 'up' && current.http ? ' � ' + current.http : ''), 'tag');
+        tag.dataset.state = state;
+        return tag;
+      }));
+    }
+    function pause() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      find('play').textContent = 'Replay timeline';
+    }
+    seek.oninput = () => { pause(); show(Number(seek.value)); };
+    find('play').onclick = () => {
+      if (frame) { pause(); return; }
+      const origin = performance.now();
+      find('play').textContent = 'Pause replay';
+      function tick(now) {
+        const position = Math.min(end, (now - origin) / 1000 * 6);
+        show(position);
+        if (position < end) frame = requestAnimationFrame(tick);
+        else pause();
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    show(end);
+  </script>
+</body>
+</html>
