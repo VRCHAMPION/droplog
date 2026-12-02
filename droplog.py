@@ -116,7 +116,7 @@ def main():
     capture.add_argument("--output", type=Path, default=Path(
         "captures", datetime.now().strftime("droplog-%Y%m%d-%H%M%S.ndjson")
     ))
-    capture.add_argument("--interval", type=int, choices=range(2, 11), default=2, metavar="2-10")
+    capture.add_argument("--interval", type=int, choices=range(2, 11), default=2, metavar="2–10")
     capture.add_argument("--duration", type=int, default=0, help="Stop after this many seconds")
     capture.add_argument("--url", type=validated_url, default=DEFAULT_URL)
     capture.add_argument("--open", action="store_true", help="Open the generated report")

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="DropLog records Windows Wi-Fi, gateway and HTTPS checks and creates a local incident timeline.">
-  <title>DropLog - Connection timeline</title>
+  <title>DropLog — Connection timeline</title>
   <style>
     :root {
       color-scheme: dark;
@@ -86,7 +86,7 @@
   </style>
 </head>
 <body>
-  <header><div class="wrap"><span class="brand"><i aria-hidden="true">?</i> DropLog</span><span class="badge" id="kind"></span></div></header>
+  <header><div class="wrap"><span class="brand"><i aria-hidden="true">▰</i> DropLog</span><span class="badge" id="kind"></span></div></header>
   <main class="wrap">
     <section class="intro">
       <div class="eyebrow">Windows connection recorder</div>
@@ -162,7 +162,7 @@
       return [key, spans];
     }));
     find('kind').textContent = isSample ? 'SIMULATED TRACE' : 'LOCAL CAPTURE';
-    find('meta').textContent = samples.length + ' samples � every ~' + meta.interval + 's';
+    find('meta').textContent = samples.length + ' samples · every ~' + meta.interval + 's';
     if (!samples.length) find('play').disabled = true;
     const cursors = [];
     for (let index = 0; index <= 4; index++) find('ticks').append(element('span', time(end * index / 4)));
@@ -173,7 +173,7 @@
       for (const span of segments[key]) {
         const block = element('b', undefined, ['up', 'down'].includes(span.state) ? span.state : 'gap');
         block.style.flexBasis = ((span.stop - span.start) / end * 100) + '%';
-        block.title = time(span.start) + ' to ' + time(span.stop) + ' � ' + statusText[span.state];
+        block.title = time(span.start) + ' to ' + time(span.stop) + ' · ' + statusText[span.state];
         track.append(block);
       }
       const cursor = element('div', undefined, 'cursor');
@@ -191,12 +191,12 @@
         'Failed at ' + time(span.start) + '. Recovery was unobserved in this interval.'}];
     })).sort((a, b) => a.start - b.start);
     const lines = [
-      'DropLog connection report' + (isSample ? ' - simulated trace' : ''),
+      'DropLog connection report' + (isSample ? ' — simulated trace' : ''),
       'Started: ' + meta.started,
       'HTTPS endpoint: ' + meta.host,
       'Samples: ' + samples.length + ' | nominal interval: ' + meta.interval + 's',
       '',
-      ...events.map(event => time(event.start) + ' � ' + event.name + ' � ' + event.text),
+      ...events.map(event => time(event.start) + ' · ' + event.name + ' · ' + event.text),
       ...(events.length ? [] : ['No failed checks recorded.']),
       '',
       'Durations are estimates between samples. A failed ping or HTTPS check cannot isolate the cause.'
@@ -240,8 +240,8 @@
         seconds - current.elapsed >= meta.interval;
       find('snapshot').replaceChildren(...Object.entries(channels).map(([key, name]) => {
         const state = current && !inGap ? current[key] : 'unknown';
-        const tag = element('span', name + ' � ' + statusText[state] +
-          (key === 'https' && state === 'up' && current.http ? ' � ' + current.http : ''), 'tag');
+        const tag = element('span', name + ' · ' + statusText[state] +
+          (key === 'https' && state === 'up' && current.http ? ' · ' + current.http : ''), 'tag');
         tag.dataset.state = state;
         return tag;
       }));

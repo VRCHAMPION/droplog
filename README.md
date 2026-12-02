@@ -2,7 +2,7 @@
 
 DropLog is a Windows recorder for the connection interruptions that disappear before you can investigate them. It takes timed samples of the Wi-Fi adapter, its IPv4 gateway and an HTTPS endpoint. It writes a local log as it runs and builds a standalone report with a timeline, interruption estimates and a copyable summary.
 
-[Try the interactive sample](https://vrchampion.github.io/droplog/) � [Watch the demo](demo.mp4)
+[Try the interactive sample](https://droplog-krrish.tinyaloes.chatgpt.site) · [Watch the demo](demo.mp4)
 
 The sample is simulated and illustrates two different patterns. First the Wi-Fi adapter goes down and the gateway check is skipped. Later Wi-Fi and its gateway still pass while the HTTPS check fails.
 
