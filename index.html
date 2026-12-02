@@ -3,114 +3,173 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="DropLog records Windows Wi-Fi, gateway and HTTPS checks and creates a local incident timeline.">
-  <title>DropLog — Connection timeline</title>
+  <meta name="description" content="Investigate Windows connection interruptions with a local report from DropLog.">
+  <title>DropLog — Connection report</title>
   <style>
     :root {
       color-scheme: dark;
-      --background: #101517; --panel: #182023; --line: #344044; --quiet: #b2bdbe;
-      --ink: #f2f6ee; --green: #b6ef8a; --red: #ffa298; --amber: #f4cc71;
+      --background: #0d1516; --panel: #152021; --line: #344546;
+      --ink: #f0f5ed; --muted: #b3c2bf;
+      --green: #c0f397; --red: #ffa59b; --amber: #f4d089;
+      --mono: "IBM Plex Mono", Consolas, monospace;
       font-family: "Geist", "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
     body { margin: 0; color: var(--ink); background: var(--background); }
-    a { color: var(--green); }
+    a { color: var(--green); text-underline-offset: .2em; }
+    h1, h2, p { margin: 0; }
+    p { color: var(--muted); line-height: 1.55; }
     button, input { font: inherit; }
     button {
-      padding: .65rem .95rem; border: 1px solid var(--line); border-radius: 6px;
-      background: #242d30; color: var(--ink); cursor: pointer; min-height: 42px;
+      padding: .62rem .85rem; border: 1px solid var(--line); border-radius: 8px;
+      background: #233334; color: var(--ink); cursor: pointer; min-height: 44px;
     }
-    button:hover { border-color: var(--green); }
-    button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
-      outline: 2px solid var(--green); outline-offset: 4px;
-    }
-    .main-button { background: var(--green); color: #182212; border-color: var(--green); font-weight: 700; }
-    .wrap { width: min(1080px, calc(100% - 48px)); margin: auto; }
+    button:hover:not(:disabled) { border-color: var(--green); }
+    button:disabled { cursor: default; opacity: .55; }
+    :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    .primary { background: var(--green); color: #162317; border-color: var(--green); font-weight: 750; }
+    .wrap { width: min(1220px, calc(100% - 54px)); margin: auto; }
     header { border-bottom: 1px solid var(--line); }
-    header .wrap, .toolbar, .trace-head, .figure-foot, .line, footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-    header .wrap { min-height: 64px; }
+    header .wrap, .toolbar, .section-head, .legend, .actions, footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    header .wrap { min-height: 62px; }
+    header a, footer { font-size: .88rem; }
     .brand { font-weight: 800; letter-spacing: -.045em; font-size: 1.35rem; }
     .brand i { color: var(--green); margin-right: 8px; font-style: normal; }
-    .badge, .eyebrow, .mono, .ruler, .trace-label, .tag { font-family: "IBM Plex Mono", Consolas, monospace; }
-    .badge { color: var(--amber); font-size: .8rem; }
-    .intro { padding: 42px 0 26px; }
-    .eyebrow { color: var(--green); font-size: .82rem; text-transform: uppercase; letter-spacing: .10em; }
-    h1 { margin: .6rem 0; font-size: clamp(2.55rem, 7vw, 5rem); letter-spacing: -.075em; line-height: .99; }
-    h2 { font-size: 1.35rem; margin: 0; letter-spacing: -.035em; }
-    p { color: var(--quiet); line-height: 1.55; margin: .85rem 0 0; }
-    .intro p { max-width: 65ch; }
-    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 23px; margin: 0 0 20px; }
-    .trace-head { align-items: baseline; margin-bottom: 17px; }
-    .trace-head span { color: var(--quiet); font-size: .86rem; }
-    .toolbar { justify-content: flex-start; flex-wrap: wrap; }
-    .ruler, .lane { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
-    .ruler { margin: 17px 0 7px; color: var(--quiet); font-size: .8rem; }
-    .ticks { display: flex; justify-content: space-between; }
+    .mono, .badge, .ruler, .trace-label { font-family: var(--mono); }
+    .hero {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 330px);
+      gap: 30px; align-items: center; margin: 28px 0 14px; padding: 28px 32px;
+      border-radius: 16px; border: 1px solid #47604c;
+      background: radial-gradient(ellipse at 90% 12%, #263e31, transparent 63%), #162322;
+    }
+    .badge { color: var(--amber); font-size: .85rem; }
+    .badge[data-source="capture"] { color: var(--green); }
+    h1 { margin: .45rem 0 .6rem; font-size: clamp(2.25rem, 5vw, 4rem); letter-spacing: -.067em; line-height: 1.05; }
+    h2 { font-size: 1.25rem; letter-spacing: -.03em; }
+    .hero p { max-width: 59ch; }
+    .importer {
+      padding: 16px; border: 1px dashed #668272; border-radius: 10px; background: #142120;
+    }
+    .importer[data-active="true"] { border-color: var(--green); background: #283d30; }
+    .importer p { font-size: .89rem; margin-top: .55rem; }
+    .importer .error { color: var(--red); }
+    .actions { flex-wrap: wrap; justify-content: flex-start; }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 15px; }
+    .metric { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 13px 16px; }
+    .metric strong { display: block; font-size: 1.5rem; line-height: 1.25; margin-bottom: .25rem; }
+    .metric span { color: var(--muted); font-size: .88rem; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 19px; margin-bottom: 14px; min-width: 0; }
+    .section-head { align-items: baseline; margin-bottom: 14px; flex-wrap: wrap; }
+    .section-head span, .subtle { color: var(--muted); font-size: .87rem; }
+    .toolbar { flex-wrap: wrap; justify-content: flex-start; }
+    .ruler, .lane { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; }
+    .ruler { margin: 16px 0 7px; color: var(--muted); font-size: .81rem; }
+    .ticks { display: flex; justify-content: space-between; gap: 3px; }
     .lane { align-items: center; margin: 8px 0; }
     .trace-label { font-size: .83rem; }
     .segments {
-      height: 25px; display: flex; position: relative; background: #2b3436;
-      border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
+      height: 26px; display: flex; position: relative; background: #263635;
+      border: 1px solid var(--line); border-radius: 5px; overflow: hidden;
     }
-    .segments b { min-width: 0; border-right: 1px solid var(--panel); }
+    .segments b { flex-shrink: 1; min-width: 0; }
+    .segments .down { min-width: 2px; }
     .up { background: var(--green); }
     .down { background: var(--red); }
-    .gap { background: repeating-linear-gradient(135deg, #3e4b4d 0 4px, #677477 4px 6px); }
-    .cursor { width: 2px; position: absolute; inset-block: 0; background: #fff; box-shadow: 0 0 4px #000; }
+    .gap { background: repeating-linear-gradient(135deg, #394745 0 4px, #5f706b 4px 6px); }
+    .cursor { width: 2px; position: absolute; inset-block: 0; background: #fff; box-shadow: 0 0 5px #182422; }
     input[type=range] { width: 100%; accent-color: var(--green); margin: 7px 0 0; }
-    .figure-foot { color: var(--quiet); font-size: .84rem; flex-wrap: wrap; margin-top: 16px; }
-    .legend { display: flex; gap: 12px; flex-wrap: wrap; }
-    .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
-    .incidents { list-style: none; padding: 0; margin: 12px 0 0; }
-    .incidents li { border-top: 1px solid var(--line); }
-    .incidents button { background: none; border: 0; padding: 12px 0; width: 100%; text-align: left; }
-    .incidents button:hover strong { color: var(--green); }
-    .incidents .mono { color: var(--amber); font-size: .85rem; white-space: nowrap; }
-    .event-text { display: block; color: var(--quiet); font-size: .9rem; }
-    .snapshot { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
-    .tag { font-size: .82rem; border: 1px solid var(--line); padding: .35rem .5rem; border-radius: 4px; }
+    .snapshot { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+    .tag { font: .78rem var(--mono); border: 1px solid var(--line); padding: .34rem .46rem; border-radius: 5px; }
     .tag[data-state="up"] { color: var(--green); }
     .tag[data-state="down"] { color: var(--red); }
-    details { margin-top: 18px; color: var(--quiet); font-size: .92rem; }
-    summary { cursor: pointer; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); background: var(--background); padding: 12px; font-size: .88rem; }
-    footer { color: var(--quiet); padding: 0 0 32px; font-size: .86rem; flex-wrap: wrap; }
-    @media (max-width: 600px) {
+    .legend { color: var(--muted); font-size: .84rem; justify-content: flex-start; flex-wrap: wrap; margin-top: 15px; }
+    .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
+    .incidents { list-style: none; padding: 0; margin: 0; display: grid; gap: 9px; }
+    .incident { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
+    .incident[data-selected="true"] { border-color: var(--green); background: #20302a; }
+    .incident button {
+      width: 100%; display: flex; justify-content: space-between; gap: 9px;
+      align-items: baseline; text-align: left; background: transparent; border: 0; padding: 0; min-height: 44px;
+    }
+    .incident button strong { font-size: 1rem; line-height: 1.3; }
+    .incident button:hover strong { color: var(--green); }
+    .incident button .mono { white-space: nowrap; font-size: .8rem; color: var(--amber); }
+    .incident p { font-size: .87rem; }
+    .evidence { display: grid; grid-template-columns: 1fr 1.15fr; gap: 5px 9px; margin: 9px 0 0; font-size: .85rem; }
+    .evidence dt { color: var(--muted); }
+    .evidence dd { margin: 0; }
+    .evidence dd[data-failed="true"] { color: var(--red); }
+    .export { display: flex; gap: 18px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+    details { margin-top: 12px; color: var(--muted); font-size: .91rem; }
+    summary { width: fit-content; cursor: pointer; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); background: var(--background); padding: 12px; font-size: .86rem; }
+    footer { color: var(--muted); padding: 2px 0 26px; flex-wrap: wrap; }
+    @media (max-width: 930px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
       .wrap { width: calc(100% - 24px); }
-      .panel { padding: 15px; }
-      .intro { padding-top: 30px; }
-      .ruler, .lane { grid-template-columns: 95px 1fr; gap: 6px; }
-      .trace-label { font-size: .73rem; }
-      .trace-head { flex-wrap: wrap; gap: 5px; }
+      .hero { grid-template-columns: 1fr; padding: 19px; gap: 16px; margin-top: 15px; }
+      .metric, .panel { padding: 11px; }
+      .stats { gap: 6px; }
+      .metric strong { font-size: 1.23rem; }
+      .metric span { font-size: .79rem; }
+      .ruler, .lane { grid-template-columns: 105px minmax(0, 1fr); gap: 6px; }
+      .ruler, .trace-label { font-size: .73rem; }
     }
   </style>
 </head>
 <body>
-  <header><div class="wrap"><span class="brand"><i aria-hidden="true">▰</i> DropLog</span><span class="badge" id="kind"></span></div></header>
+  <header><div class="wrap"><span class="brand"><i aria-hidden="true">▰</i> DropLog</span><a href="https://github.com/VRCHAMPION/droplog">Windows source on GitHub</a></div></header>
   <main class="wrap">
-    <section class="intro">
-      <div class="eyebrow">Windows connection recorder</div>
-      <h1>What dropped?</h1>
-      <p>See when your Wi-Fi, gateway and HTTPS checks failed or recovered. DropLog records on your laptop throughout an interruption.</p>
-    </section>
-    <section class="panel" aria-labelledby="timeline-heading">
-      <div class="trace-head"><h2 id="timeline-heading">Connection timeline</h2><span class="mono" id="meta"></span></div>
-      <div class="toolbar"><button id="play" class="main-button">Replay timeline</button><span class="mono" id="position"></span></div>
-      <div class="ruler" aria-hidden="true"><span></span><div class="ticks" id="ticks"></div></div>
-      <div id="lanes"></div>
-      <input id="seek" type="range" min="0" value="0" step="0.1" aria-label="Timeline position in seconds">
-      <div class="snapshot" id="snapshot" aria-label="Checks at selected time"></div>
-      <div class="figure-foot">
-        <span class="legend"><span><i class="up"></i>Passed</span><span><i class="down"></i>Failed</span><span><i class="gap"></i>Unavailable / skipped</span></span>
-        <span>Times are relative to the start of capture.</span>
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <span class="badge" id="kind"></span>
+        <h1 id="title">Find the moment it dropped.</h1>
+        <p>Compare Wi-Fi, gateway and HTTPS checks on one timeline. Select an incident to see the samples behind it.</p>
+      </div>
+      <div class="importer" id="importer">
+        <div class="actions">
+          <button class="primary" id="open-capture">Open capture</button>
+          <button id="show-sample" hidden>Show sample</button>
+        </div>
+        <input id="capture-file" type="file" accept=".ndjson,.jsonl" hidden>
+        <p>Choose or drop a DropLog capture. The file stays in this browser.</p>
+        <p id="import-error" class="error" role="alert" hidden></p>
       </div>
     </section>
-    <section class="panel" aria-labelledby="events-heading">
-      <div class="trace-head"><h2 id="events-heading">Interruptions</h2><button id="copy">Copy summary</button></div>
-      <ol class="incidents" id="incidents"></ol>
-      <details id="summary-panel"><summary>View plain-text summary</summary><pre id="summary-text"></pre></details>
+    <section class="stats" aria-label="Capture overview">
+      <div class="metric"><strong id="duration"></strong><span>Capture length</span></div>
+      <div class="metric"><strong id="total-incidents"></strong><span>Observed incidents</span></div>
+      <div class="metric"><strong id="longest"></strong><span>Longest recovered incident</span></div>
     </section>
-    <footer><span>Wi-Fi uses Windows adapter state. Gateway checks use IPv4 ping. HTTPS uses the system's active route.</span><a id="repo" href="https://github.com/VRCHAMPION/droplog">Windows source on GitHub</a></footer>
+    <div class="grid">
+      <section class="panel" aria-labelledby="timeline-heading">
+        <div class="section-head"><h2 id="timeline-heading">Connection timeline</h2><span class="mono" id="meta"></span></div>
+        <div class="toolbar"><button id="play">Replay timeline</button><span class="mono" id="position"></span></div>
+        <div class="ruler" aria-hidden="true"><span></span><div class="ticks" id="ticks"></div></div>
+        <div id="lanes"></div>
+        <input id="seek" type="range" min="0" value="0" step="any" aria-label="Timeline position in seconds">
+        <div class="snapshot" id="snapshot" aria-label="Checks at selected time"></div>
+        <div class="legend">
+          <span><i class="up"></i>Passed</span><span><i class="down"></i>Failed</span><span><i class="gap"></i>Unavailable or skipped</span>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="events-heading">
+        <div class="section-head"><h2 id="events-heading">Incidents</h2><span>Time since capture started</span></div>
+        <ol class="incidents" id="incidents"></ol>
+      </section>
+    </div>
+    <section class="panel" aria-labelledby="export-heading">
+      <div class="export">
+        <div><h2 id="export-heading">Share a support summary</h2><p class="subtle">Includes timestamps, check results and observed recovery.</p></div>
+        <div class="actions"><button id="copy">Copy summary</button><button id="download">Download text</button></div>
+      </div>
+      <details id="summary-panel"><summary>Preview plain text</summary><pre id="summary-text"></pre></details>
+    </section>
+    <footer><span>Durations are estimated from samples. A failed check alone cannot identify the cause.</span></footer>
   </main>
   <script id="capture" type="application/json">null</script>
   <script>
@@ -120,8 +179,8 @@
     const sample = {
       kind: 'sample',
       meta: {interval: 2, host: 'example.com', started: '2026-12-02T13:30:00.000Z'},
-      samples: Array.from({length: 31}, (_, i) => {
-        const elapsed = i * 2;
+      samples: Array.from({length: 31}, (_, index) => {
+        const elapsed = index * 2;
         const wifiDown = elapsed >= 12 && elapsed < 24;
         const httpsDown = wifiDown || (elapsed >= 36 && elapsed < 44);
         return {
@@ -131,20 +190,92 @@
         };
       })
     };
-    const capture = JSON.parse(find('capture').textContent) || sample;
-    const {meta, samples} = capture;
-    const isSample = capture.kind === 'sample';
-    const end = samples.at(-1)?.elapsed || meta.interval;
-    const gapLimit = meta.interval * 2.5;
+    let capture = JSON.parse(find('capture').textContent) || sample;
+    let frame = 0;
+    let importVersion = 0;
+    let summary = '';
     const time = value => value.toFixed(1).replace(/\.0$/, '') + 's';
-    const element = (tag, label, cls) => {
+    const element = (tag, label, cssClass) => {
       const child = document.createElement(tag);
       if (label !== undefined) child.textContent = label;
-      if (cls) child.className = cls;
+      if (cssClass) child.className = cssClass;
       return child;
     };
-    // Blank the lane after a long sample gap. A sleeping laptop cannot observe a connection.
-    const segments = Object.fromEntries(Object.keys(channels).map(key => {
+
+    function parseCapture(text) {
+      const rows = text.trim().split(/\r?\n/);
+      const meta = JSON.parse(rows.shift());
+      if (meta?.schema !== 'droplog.v1' || !Number.isFinite(meta.interval) || meta.interval <= 0 ||
+          typeof meta.host !== 'string' || !meta.host || !Number.isFinite(Date.parse(meta.started))) {
+        throw new Error('Choose a .ndjson file created by DropLog.');
+      }
+      const samples = [];
+      for (const [index, row] of rows.entries()) {
+        if (!row.trim()) continue;
+        let next;
+        try {
+          next = JSON.parse(row);
+        } catch (error) {
+          // A capture interrupted during a write can end with an unfinished row.
+          if (index === rows.length - 1 && !text.endsWith('\n')) break;
+          throw error;
+        }
+        if (!next || !Number.isFinite(next.elapsed) || next.elapsed < (samples.at(-1)?.elapsed ?? 0) ||
+            !Number.isFinite(Date.parse(next.timestamp)) ||
+            !Object.keys(channels).every(key => Object.hasOwn(statusText, next[key]))) {
+          throw new Error('A row in this capture has missing or invalid check data.');
+        }
+        samples.push(next);
+      }
+      return {kind: 'capture', meta, samples};
+    }
+
+    function describeIncident(incident) {
+      const {wifi, gateway, https} = incident.counts;
+      if (wifi.down) return 'Wi-Fi adapter went down';
+      if (gateway.down && https.down) return 'Gateway and HTTPS checks failed';
+      if (gateway.down) return 'Gateway ping failed';
+      if (wifi.up === incident.count && gateway.up === incident.count) {
+        return 'HTTPS failed while local checks passed';
+      }
+      return 'HTTPS check failed';
+    }
+
+    function groupIncidents(samples, interval) {
+      const keys = Object.keys(channels);
+      const incidents = [];
+      let current;
+      const finish = following => {
+        if (!current) return;
+        const recovered = following && keys.every(key => !current.counts[key].down || following[key] === 'up');
+        current.end = recovered ? following.elapsed : current.last.elapsed;
+        current.recovery = Boolean(recovered);
+        current.duration = current.end - current.start;
+        current.title = describeIncident(current);
+        incidents.push(current);
+        current = undefined;
+      };
+      for (const row of samples) {
+        if (current && row.elapsed - current.last.elapsed > interval * 2.5) finish();
+        if (!keys.some(key => row[key] === 'down')) {
+          finish(row);
+          continue;
+        }
+        if (!current) {
+          current = {
+            start: row.elapsed, timestamp: row.timestamp, count: 0,
+            counts: Object.fromEntries(keys.map(key => [key, {up: 0, down: 0, skipped: 0, unknown: 0}]))
+          };
+        }
+        current.last = row;
+        current.count++;
+        for (const key of keys) current.counts[key][row[key]]++;
+      }
+      finish();
+      return incidents;
+    }
+
+    function channelSpans(samples, key, interval) {
       const spans = [];
       function add(state, start, stop) {
         const previous = spans.at(-1);
@@ -154,68 +285,202 @@
       let cursor = 0;
       for (const [index, row] of samples.entries()) {
         if (row.elapsed > cursor) add('unknown', cursor, row.elapsed);
-        const next = samples[index + 1]?.elapsed ?? end;
-        cursor = next - row.elapsed > gapLimit ? row.elapsed + meta.interval : next;
+        const next = samples[index + 1]?.elapsed ?? row.elapsed;
+        cursor = next - row.elapsed > interval * 2.5 ? row.elapsed + interval : next;
         add(row[key], row.elapsed, cursor);
       }
-      if (cursor < end) add('unknown', cursor, end);
-      return [key, spans];
-    }));
-    find('kind').textContent = isSample ? 'SIMULATED TRACE' : 'LOCAL CAPTURE';
-    find('meta').textContent = samples.length + ' samples · every ~' + meta.interval + 's';
-    if (!samples.length) find('play').disabled = true;
-    const cursors = [];
-    for (let index = 0; index <= 4; index++) find('ticks').append(element('span', time(end * index / 4)));
-    for (const [key, name] of Object.entries(channels)) {
-      const lane = element('div', undefined, 'lane');
-      const track = element('div', undefined, 'segments');
-      track.setAttribute('aria-hidden', 'true');
-      for (const span of segments[key]) {
-        const block = element('b', undefined, ['up', 'down'].includes(span.state) ? span.state : 'gap');
-        block.style.flexBasis = ((span.stop - span.start) / end * 100) + '%';
-        block.title = time(span.start) + ' to ' + time(span.stop) + ' · ' + statusText[span.state];
-        track.append(block);
+      return spans;
+    }
+
+    function stopReplay() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      find('play').textContent = 'Replay timeline';
+    }
+
+    function describeChecks(counts) {
+      return ['down', 'up', 'skipped', 'unknown']
+        .filter(status => counts[status])
+        .map(status => counts[status] + ' ' + statusText[status])
+        .join(' · ');
+    }
+
+    function render() {
+      stopReplay();
+      const {meta, samples, kind} = capture;
+      const isSample = kind === 'sample';
+      const end = samples.at(-1)?.elapsed ?? 0;
+      const scale = end || meta.interval;
+      const incidents = groupIncidents(samples, meta.interval);
+      const longest = incidents.reduce((duration, incident) => {
+        return incident.recovery ? Math.max(duration ?? 0, incident.duration) : duration;
+      }, null);
+      find('kind').textContent = isSample ? 'SIMULATED TRACE' : 'LOCAL CAPTURE';
+      find('kind').dataset.source = kind;
+      find('show-sample').hidden = isSample;
+      find('duration').textContent = time(end);
+      find('total-incidents').textContent = incidents.length;
+      find('longest').textContent = longest === null ? '—' : '~' + time(longest);
+      find('meta').textContent = samples.length + ' samples · nominal ' + time(meta.interval);
+      find('play').disabled = end === 0;
+      find('seek').disabled = end === 0;
+      find('seek').max = end;
+      find('ticks').replaceChildren(...Array.from({length: 5}, (_, index) => element('span', time(end * index / 4))));
+      const cursors = [];
+      find('lanes').replaceChildren(...Object.entries(channels).map(([key, name]) => {
+        const lane = element('div', undefined, 'lane');
+        const track = element('div', undefined, 'segments');
+        track.setAttribute('aria-hidden', 'true');
+        for (const {state, start, stop} of channelSpans(samples, key, meta.interval)) {
+          const block = element('b', undefined, ['up', 'down'].includes(state) ? state : 'gap');
+          block.style.flexBasis = ((stop - start) / scale * 100) + '%';
+          block.title = time(start) + ' to ' + time(stop) + ' · ' + statusText[state];
+          track.append(block);
+        }
+        const cursor = element('div', undefined, 'cursor');
+        cursors.push(cursor);
+        track.append(cursor);
+        lane.append(element('span', name, 'trace-label'), track);
+        return lane;
+      }));
+
+      const items = [];
+      const recoveryText = incident => incident.recovery
+        ? 'Recovery observed at ' + time(incident.end) + ' · about ' + time(incident.duration)
+        : 'Recovery unobserved · ' + incident.count + (incident.count === 1 ? ' failing sample' : ' failing samples');
+      const cards = incidents.map(incident => {
+        const item = element('li', undefined, 'incident');
+        const button = element('button');
+        button.type = 'button';
+        button.setAttribute('aria-pressed', 'false');
+        button.append(element('strong', incident.title), element('span', time(incident.start), 'mono'));
+        const checks = element('dl', undefined, 'evidence');
+        for (const [key, label] of Object.entries(channels)) {
+          const observation = element('dd', describeChecks(incident.counts[key]));
+          observation.dataset.failed = Boolean(incident.counts[key].down);
+          checks.append(element('dt', label), observation);
+        }
+        button.onclick = () => {
+          stopReplay();
+          selectIncident(incident.start);
+          show(incident.start);
+        };
+        item.append(button, element('p', recoveryText(incident)), checks);
+        items.push({item, button, incident});
+        return item;
+      });
+      const emptyText = samples.length ? 'No failed checks recorded.' : 'This capture has no completed samples.';
+      const list = find('incidents');
+      list.replaceChildren();
+      for (const card of cards) list.append(card);
+      if (!cards.length) list.append(element('li', emptyText, 'subtle'));
+      summary = [
+        'DropLog connection report' + (isSample ? ' — simulated trace' : ''),
+        'Started: ' + meta.started,
+        'HTTPS endpoint: ' + meta.host,
+        'Samples: ' + samples.length + ' | nominal interval: ' + time(meta.interval),
+        '',
+        ...incidents.flatMap(incident => [
+          time(incident.start) + ' · ' + incident.timestamp + ' · ' + incident.title,
+          ...Object.entries(channels).map(([key, label]) => '  ' + label + ': ' + describeChecks(incident.counts[key])),
+          '  ' + recoveryText(incident),
+          ''
+        ]),
+        ...(incidents.length ? [] : [emptyText, '']),
+        'Durations are estimates between samples. A failed check alone cannot identify the cause.'
+      ].join('\n');
+      find('summary-text').textContent = summary;
+      find('copy').textContent = 'Copy summary';
+      find('summary-panel').open = false;
+
+      function selectIncident(start) {
+        for (const {item, button, incident} of items) {
+          const selected = incident.start === start;
+          item.dataset.selected = selected;
+          button.setAttribute('aria-pressed', selected);
+        }
       }
-      const cursor = element('div', undefined, 'cursor');
-      cursors.push(cursor);
-      track.append(cursor);
-      lane.append(element('span', name, 'trace-label'), track);
-      find('lanes').append(lane);
+
+      function show(seconds) {
+        find('seek').value = seconds;
+        find('position').textContent = time(seconds) + ' / ' + time(end);
+        cursors.forEach(cursor => { cursor.style.left = 'min(calc(100% - 2px), ' + (seconds / scale * 100) + '%)'; });
+        const index = samples.findLastIndex(row => row.elapsed <= seconds);
+        const current = samples[index];
+        const next = samples[index + 1];
+        const gap = current && next && next.elapsed - current.elapsed > meta.interval * 2.5 &&
+          seconds - current.elapsed >= meta.interval;
+        find('snapshot').replaceChildren(...Object.entries(channels).map(([key, label]) => {
+          const state = current && !gap ? current[key] : 'unknown';
+          const status = key === 'https' && state === 'up' && Number.isInteger(current.http) ? ' · ' + current.http : '';
+          const tag = element('span', label + ' · ' + statusText[state] + status, 'tag');
+          tag.dataset.state = state;
+          return tag;
+        }));
+      }
+
+      find('seek').oninput = event => {
+        stopReplay();
+        selectIncident();
+        show(Number(event.target.value));
+      };
+      find('play').onclick = () => {
+        if (frame) { stopReplay(); return; }
+        selectIncident();
+        const origin = performance.now();
+        find('play').textContent = 'Pause replay';
+        function tick(now) {
+          const position = Math.min(end, (now - origin) * end / 10_000);
+          show(position);
+          if (position < end) frame = requestAnimationFrame(tick);
+          else stopReplay();
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      show(end);
     }
-    const events = Object.entries(segments).flatMap(([key, spans]) => spans.flatMap((span, index) => {
-      if (span.state !== 'down') return [];
-      const recovered = spans[index + 1]?.state === 'up';
-      const duration = span.stop > span.start ? ' for approximately ' + time(span.stop - span.start) : '';
-      return [{...span, name: channels[key], text: recovered ?
-        'Failed' + duration + '. Passed again at ' + time(span.stop) + '.' :
-        'Failed at ' + time(span.start) + '. Recovery was unobserved in this interval.'}];
-    })).sort((a, b) => a.start - b.start);
-    const lines = [
-      'DropLog connection report' + (isSample ? ' — simulated trace' : ''),
-      'Started: ' + meta.started,
-      'HTTPS endpoint: ' + meta.host,
-      'Samples: ' + samples.length + ' | nominal interval: ' + meta.interval + 's',
-      '',
-      ...events.map(event => time(event.start) + ' · ' + event.name + ' · ' + event.text),
-      ...(events.length ? [] : ['No failed checks recorded.']),
-      '',
-      'Durations are estimates between samples. A failed ping or HTTPS check cannot isolate the cause.'
-    ];
-    for (const event of events) {
-      const item = element('li');
-      const button = element('button', undefined, 'line');
-      const label = element('span');
-      label.append(element('strong', event.name), element('span', event.text, 'event-text'));
-      button.append(label, element('span', time(event.start), 'mono'));
-      button.onclick = () => { pause(); show(event.start); };
-      item.append(button);
-      find('incidents').append(item);
+
+    async function openCapture(file) {
+      if (!file) return;
+      const version = ++importVersion;
+      const error = find('import-error');
+      error.hidden = true;
+      try {
+        const next = parseCapture(await file.text());
+        if (version !== importVersion) return;
+        capture = next;
+        render();
+      } catch (failure) {
+        if (version !== importVersion) return;
+        error.textContent = failure instanceof SyntaxError ? 'This file is not a valid DropLog capture.' : failure.message;
+        error.hidden = false;
+      }
     }
-    if (!events.length) find('incidents').append(element('li', 'No failed checks recorded.'));
-    find('summary-text').textContent = lines.join('\n');
+    find('open-capture').onclick = () => find('capture-file').click();
+    find('capture-file').onchange = event => {
+      openCapture(event.target.files[0]);
+      event.target.value = '';
+    };
+    const importer = find('importer');
+    importer.ondragover = event => {
+      event.preventDefault();
+      importer.dataset.active = true;
+    };
+    importer.ondragleave = () => { importer.dataset.active = false; };
+    importer.ondrop = event => {
+      event.preventDefault();
+      importer.dataset.active = false;
+      openCapture(event.dataTransfer.files[0]);
+    };
+    find('show-sample').onclick = () => {
+      importVersion++;
+      find('import-error').hidden = true;
+      capture = sample;
+      render();
+    };
     find('copy').onclick = async () => {
       try {
-        await navigator.clipboard.writeText(lines.join('\n'));
+        await navigator.clipboard.writeText(summary);
         find('copy').textContent = 'Copied';
         setTimeout(() => { find('copy').textContent = 'Copy summary'; }, 1300);
       } catch {
@@ -226,45 +491,17 @@
         getSelection().addRange(range);
       }
     };
-    let frame = 0;
-    const seek = find('seek');
-    seek.max = end;
-    function show(seconds) {
-      seek.value = seconds;
-      find('position').textContent = time(seconds) + ' / ' + time(end);
-      cursors.forEach(cursor => { cursor.style.left = 'min(calc(100% - 2px), ' + (seconds / end * 100) + '%)'; });
-      const index = samples.findLastIndex(row => row.elapsed <= seconds);
-      const current = samples[index];
-      const next = samples[index + 1];
-      const inGap = current && next && next.elapsed - current.elapsed > gapLimit &&
-        seconds - current.elapsed >= meta.interval;
-      find('snapshot').replaceChildren(...Object.entries(channels).map(([key, name]) => {
-        const state = current && !inGap ? current[key] : 'unknown';
-        const tag = element('span', name + ' · ' + statusText[state] +
-          (key === 'https' && state === 'up' && current.http ? ' · ' + current.http : ''), 'tag');
-        tag.dataset.state = state;
-        return tag;
-      }));
-    }
-    function pause() {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      find('play').textContent = 'Replay timeline';
-    }
-    seek.oninput = () => { pause(); show(Number(seek.value)); };
-    find('play').onclick = () => {
-      if (frame) { pause(); return; }
-      const origin = performance.now();
-      find('play').textContent = 'Pause replay';
-      function tick(now) {
-        const position = Math.min(end, (now - origin) / 1000 * 6);
-        show(position);
-        if (position < end) frame = requestAnimationFrame(tick);
-        else pause();
-      }
-      frame = requestAnimationFrame(tick);
+    find('download').onclick = () => {
+      const url = URL.createObjectURL(new Blob([summary], {type: 'text/plain;charset=utf-8'}));
+      const link = element('a');
+      link.href = url;
+      link.download = capture.kind === 'sample' ? 'droplog-simulated-summary.txt' : 'droplog-summary.txt';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
     };
-    show(end);
+    render();
   </script>
 </body>
 </html>
